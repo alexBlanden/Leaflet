@@ -115,13 +115,14 @@ function getHolidays(iso) {
     })
 }
 
-function getNews(iso){
+function getNews(countryName){
+    countryName = encodeURI(countryName);
     $('#newsloading').show();
     $('#newsTable').hide();
     var contactNewsAPI = fetchAjax(
         'Back/newsAPI.php',
         {
-            iso
+           countryName
         }
     );
     $.when(contactNewsAPI).then(function (result){
@@ -629,6 +630,9 @@ function getCurrencyInfo(currencyCode, currencyName, currencySymbol){
     }
     );
     $.when(contactOpenExchange).then(function(result){
+        $('#conversion').html("");
+        $('#amount').val("");
+        $('#calc-button').off('click');
         const currencyValue = result.data.rates
         const num = parseFloat(Object.values(currencyValue)).toFixed(2);
         $("#currencyname").html(`<h4>Currency: ${currencyName}(${currencySymbol})</h4>`)
