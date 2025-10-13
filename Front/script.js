@@ -308,7 +308,6 @@ function drawCountryBorders (iso) {
         if(mapBorder){
             mapBorder.remove()
         }
-
         mapBorder = L.geoJson(result.data[0].coordinates, {style: 
             mapStyle
         }).addTo(map)
@@ -362,12 +361,12 @@ $(document).ready(function (){
 })
 $('#country_menu').change(function () {
     let countryIso = $('#country_menu').val();
-    let countryName = encodeURI($("#country_menu option:selected").text());
+    let countryName = $("#country_menu option:selected").text();
 
     getCameras(countryIso);
     drawCountryBorders(countryIso);
     getHolidays(countryIso);
-    getNews(countryIso);
+    getNews(countryName);
     getHealthExpenditure(countryIso);
     getEduExpenditure(countryIso);
     getMilitaryExpenditure(countryIso);
