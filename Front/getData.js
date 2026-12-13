@@ -577,6 +577,7 @@ function getFiveDayForecast (iso) {
 }
 
 function getFromRestCountries(iso) {
+    console.info('Requesting REST Countries data for ISO:', iso);
     $('#factsloading').show()
     $('#countryBody').hide()
     var contactRestCountries = fetchAjax(
@@ -586,6 +587,7 @@ function getFromRestCountries(iso) {
         }
     );
     $.when(contactRestCountries).then(function(result){
+        console.log('REST Countries response:', result.data.data.objects[0]);
         var currencyName;
         var currencySymbol;
         var currencyCode;
@@ -595,20 +597,15 @@ function getFromRestCountries(iso) {
             src:`https://flagcdn.com/w320/${iso.toLowerCase()}.png`,
             height: '45px'
         })
-        $("#country").html(`<h5>${result.data[0].name.common}</h5>`)
-        $("#population").html(`<h6>${convertPopulationToString(result.data[0].population)}</h6>`)
-        $("#capitalcity").html(`<h6>${result.data[0].capital}</h6>`)
-        currencyCode = Object.keys(result.data[0].currencies)[0];
-        currencySymbol = result.data[0].currencies[currencyCode].symbol
-        currencyName = result.data[0].currencies[currencyCode].name
-        var languageKey = Object.keys(result.data[0].languages)
-        if(languageKey.length > 1){
-            languages = result.data[0].languages[languageKey[0]]
-        } else {
-            languages = result.data[0].languages[languageKey]
-        }
+        $("#country").html(`<h5>${result.data.data.objects[0].names.common}</h5>`)
+        $("#population").html(`<h6>${convertPopulationToString(result.data.data.objects[0].population)}</h6>`)
+        $("#capitalcity").html(`<h6>${result.data.data.objects[0].capitals[0].name}</h6>`)
+        currencyCode = result.data.data.objects[0].currencies[0].code;
+        currencySymbol = result.data.data.objects[0].currencies[0].symbol;
+        currencyName = result.data.data.objects[0].currencies[0].name;
+        languages = result.data.data.objects[0].languages.map(language => language.name).join(', ')
         $("#language").html(`<h6>${languages}</h6>`)
-        $('#region').html(`<h6>${result.data[0].region}</h6>`)
+        $('#region').html(`<h6>${result.data.data.objects[0].region}</h6>`)
 
         getCurrencyInfo(currencyCode, currencyName, currencySymbol)
         
@@ -616,7 +613,7 @@ function getFromRestCountries(iso) {
         $('#factsloading').hide(1000);
     
     }, function(error){
-        console.log(error.responseText)
+        console.error('REST Countries request failed:', error.status, error.responseText)
     })
 }
 
