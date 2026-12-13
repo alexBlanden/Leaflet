@@ -5,6 +5,7 @@ import {
     getEduExpenditure,
     getMilitaryExpenditure,
     getPlacesOfInterest,
+    cancelPlacesOfInterestRequest,
     getCameras,
     getWeather,
     getFiveDayForecast,
@@ -57,6 +58,7 @@ var boundingBox = {};
 
 
 var mapBorder = null;
+let countryBordersRequest = null;
 let markers = L.markerClusterGroup({showCoverageOnHover: false});
 let videos = L.markerClusterGroup({ spiderfyOnMaxZoom: false, disableClusteringAtZoom: 1});
 
@@ -66,6 +68,26 @@ var overlays = {
 }
 
 var layerControl = L.control.layers(null, overlays, {position: 'bottomleft'}).addTo(map);
+
+function setPlacesLayerAvailability(available) {
+    const placesInput = Array.from(layerControl.getContainer().querySelectorAll('.leaflet-control-layers-selector'))
+        .find(input => input.nextElementSibling?.textContent.trim() === 'Places');
+
+    if (!placesInput) {
+        console.error('Unable to find the Places layer selector.');
+        return;
+    }
+
+    placesInput.disabled = !available;
+    placesInput.closest('label').classList.toggle('places-layer-unavailable', !available);
+    if (!available) {
+        placesInput.checked = false;
+        map.removeLayer(markers);
+    }
+}
+
+setPlacesLayerAvailability(false);
+
 //Create Bootstrap 5 modals for country info
 var countryModal = new bootstrap.Modal($('#countryModal'));
 var weatherModal = new bootstrap.Modal($('#weatherModal'));
@@ -300,10 +322,21 @@ function loadMap () {
 }
 
 function drawCountryBorders (iso) {
-    var countryBorders = fetchAjax(
-        `Back/geoJsonCoordinates.php`,
+    if (countryBordersRequest) {
+        countryBordersRequest.abort();
+    }
+
+    const request = fetchAjax(
+        'Back/geoJsonCoordinates.php',
         {iso}
-    );$.when(countryBorders).then(function (result){
+    );
+    countryBordersRequest = request;
+    $.when(request).then(function (result){
+        if (countryBordersRequest !== request || iso !== $('#country_menu').val()) {
+            return;
+        }
+        countryBordersRequest = null;
+
         //Check for previous selected country's border
         if(mapBorder){
             mapBorder.remove()
@@ -319,7 +352,11 @@ function drawCountryBorders (iso) {
         getPlacesOfInterest(initialBoundingBox);
         
     }, function (error){
-        console.log(error.responseText)
+        if (countryBordersRequest !== request || error.statusText === 'abort') {
+            return;
+        }
+        countryBordersRequest = null;
+        console.error('Country borders request failed:', error.status, error.responseText);
     })
 }
 
@@ -363,6 +400,7 @@ $('#country_menu').change(function () {
     let countryIso = $('#country_menu').val();
     let countryName = $("#country_menu option:selected").text();
 
+    cancelPlacesOfInterestRequest();
     getCameras(countryIso);
     drawCountryBorders(countryIso);
     getHolidays(countryIso);
@@ -399,5 +437,6 @@ export {
     mapBorder,
     markers,
     map,
-    videos
+    videos,
+    setPlacesLayerAvailability
 }

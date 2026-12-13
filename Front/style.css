@@ -81,6 +81,11 @@ tbody{
     width: 200px;
 }
 
+label.places-layer-unavailable {
+    color: #888;
+    cursor: not-allowed;
+}
+
 
 #countryBody {
     position: relative;

@@ -19,7 +19,8 @@ import {
     mapBorder,
     markers,
     videos,
-    map
+    map,
+    setPlacesLayerAvailability
 } from './script.js';
 
 
@@ -34,6 +35,17 @@ var fetchAjax = function (address, query) {
         dataType: "json",
         data: query
     });
+}
+
+let placesOfInterestRequest = null;
+
+function cancelPlacesOfInterestRequest() {
+    const request = placesOfInterestRequest;
+    placesOfInterestRequest = null;
+    if (request && request.readyState !== 4) {
+        request.abort();
+    }
+    setPlacesLayerAvailability(false);
 }
 
 function getDataFromCoordinates(lat,lng) {
@@ -213,54 +225,66 @@ function getMilitaryExpenditure(iso){
 }
 
 function getPlacesOfInterest(bbox){
-    var placesOfInterest = fetchAjax(
-        `Back/getWikiBounds.php`,
+    cancelPlacesOfInterestRequest();
+    const request = fetchAjax(
+        'Back/getWikiBounds.php',
         {
             bbox
         }
     );
-    $.when(placesOfInterest).then(function(result){
-        //API is temperamental
-        if(!result.data.geonames || result.data.status == 13){
-            markers.clearLayers();
-            alert("Sorry Places of interest API unavailable. Please try again.")
-            return
+    placesOfInterestRequest = request;
+    $.when(request).then(function(result){
+        if (placesOfInterestRequest !== request) {
+            return;
         }
-        //result needs to be geoJson
+        placesOfInterestRequest = null;
+
+        const geonames = result?.data?.geonames;
+        if (!Array.isArray(geonames)) {
+            markers.clearLayers();
+            setPlacesLayerAvailability(false);
+            console.error('Unexpected GeoNames response:', result);
+            return;
+        }
+
         var resultAsJson = {
             type: "FeatureCollection",
-            features: [
-
-            ]
+            features: []
         }
 
-        resultAsJson.features.length = 0;
-            
-        
-        //For loop pushes geojson objects to resultAsJson array
-        for(let i= 0; i < result.data.geonames.length; i++){
-            let summary = result.data.geonames[i].summary.replace("(...)", "")
+        for (const place of geonames) {
+            const lat = Number(place?.lat);
+            const lng = Number(place?.lng);
+            if (place?.lat == null || place?.lng == null
+                || !Number.isFinite(lat) || !Number.isFinite(lng)
+                || typeof place.title !== 'string') {
+                console.warn('Skipping invalid GeoNames place:', place);
+                continue;
+            }
+
+            const summary = typeof place.summary === 'string'
+                ? place.summary.replace('(...)', '')
+                : '';
             resultAsJson.features.push(
                 {
                     type: "Feature",
                     geometry: {
                         type: "Point",
-                        coordinates: [result.data.geonames[i].lng, result.data.geonames[i].lat]
+                        coordinates: [lng, lat]
                     },
                     properties: {
-                        name: result.data.geonames[i].title,
+                        name: place.title,
                         summary: summary,
-                        thumbnail: result.data.geonames[i].thumbnailImg,
-                        link: result.data.geonames[i].wikipediaUrl
+                        thumbnail: place.thumbnailImg,
+                        link: place.wikipediaUrl
                     }
                 },
             )
         }
-       //Create markers layer    
-       markers.clearLayers();
+
+        markers.clearLayers();
 
         const infoMarker = L.ExtraMarkers.icon({
-            // icon: 'fa-brands fa-wikipedia-w', <---Won't work :-/
             icon: 'fa-info-circle',
             iconColor: 'black',
             markerColor: 'white',
@@ -269,7 +293,6 @@ function getPlacesOfInterest(bbox){
             extraClasses: 'fa-lg'
           });
 
-        //Take each feature in resultAsJson, add html and bind popup
         let featureData = L.geoJSON(resultAsJson, {
                 onEachFeature: function (feature, layer) {
                     const content =
@@ -288,9 +311,17 @@ function getPlacesOfInterest(bbox){
         markers.addLayer(featureData);
 
         map.addLayer(markers);
+        setPlacesLayerAvailability(true);
 
     }, function(err){
-        alert(`Error! ${err.responseText}`);
+        if (placesOfInterestRequest !== request || err.statusText === 'abort') {
+            return;
+        }
+        placesOfInterestRequest = null;
+        markers.clearLayers();
+        setPlacesLayerAvailability(false);
+        const response = err.responseJSON;
+        console.error('Places of interest request failed:', err.status, response || err.responseText || err);
     })
 }
 
@@ -302,7 +333,7 @@ function getCameras(iso){
         }
     );
     $.when(cameraLocations).then(function(result){
-        console.log(result.data.webcams.length)
+        (result.data.webcams.length)
         var camsAsJson = {
             type: "FeatureCollection",
             features: [
@@ -577,7 +608,6 @@ function getFiveDayForecast (iso) {
 }
 
 function getFromRestCountries(iso) {
-    console.info('Requesting REST Countries data for ISO:', iso);
     $('#factsloading').show()
     $('#countryBody').hide()
     var contactRestCountries = fetchAjax(
@@ -587,7 +617,6 @@ function getFromRestCountries(iso) {
         }
     );
     $.when(contactRestCountries).then(function(result){
-        console.log('REST Countries response:', result.data.data.objects[0]);
         var currencyName;
         var currencySymbol;
         var currencyCode;
@@ -661,5 +690,6 @@ export {
   getFiveDayForecast,
   getFromRestCountries,
   getCurrencyInfo,
-  getDataFromCoordinates
+  getDataFromCoordinates,
+  cancelPlacesOfInterestRequest
 }

@@ -8,6 +8,10 @@ $country_names_and_iso_codes = [];
 //Prepare array containing JSON for each country
 
 foreach($decode['features'] as $country_data){
+    if ($country_data["properties"]["name"] === "N. Cyprus") {
+        continue;
+    }
+
     array_push(
         $country_names_and_iso_codes,
         array(
